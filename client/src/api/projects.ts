@@ -1,5 +1,5 @@
 import api from "../axios/api";
-import type { Project, ProjectDetail, ProjectInput, ProjectListItem, ProjectMember } from "../types/project";
+import type { Project, ProjectDetail, ProjectInput, ProjectListItem, ProjectMember, ProjectInvitationItem, ProjectRole } from "../types/project";
 import type { ProjectTask, CreateTaskInput } from "../types/task";
 
 
@@ -39,5 +39,39 @@ export async function createProjectTask(
   input: CreateTaskInput
 ): Promise<{ message: string; task: ProjectTask }> {
   const { data } = await api.post(`/projects/${projectId}/tasks`, input);
+  return data;
+}
+
+export async function updateMemberRole(
+  projectId: number,
+  userId: number,
+  role: ProjectRole
+): Promise<{ message: string; member: { id: number; role: ProjectRole }; your_role?: ProjectRole }> {
+  const { data } = await api.patch(`/projects/${projectId}/members/${userId}`, { role });
+  return data;
+}
+
+export async function removeProjectMember(projectId: number, userId: number): Promise<{ message: string }> {
+  const { data } = await api.delete(`/projects/${projectId}/members/${userId}`);
+  return data;
+}
+
+export async function getProjectInvitations(
+  projectId: number
+): Promise<{ message: string; invitations: ProjectInvitationItem[] }> {
+  const { data } = await api.get(`/projects/${projectId}/invitations`);
+  return data;
+}
+
+export async function createProjectInvitation(
+  projectId: number,
+  input: { email: string; role: ProjectRole }
+): Promise<{ message: string }> {
+  const { data } = await api.post(`/projects/${projectId}/invitations`, input);
+  return data;
+}
+
+export async function revokeProjectInvitation(projectId: number, invitationId: number): Promise<{ message: string }> {
+  const { data } = await api.delete(`/projects/${projectId}/invitations/${invitationId}`);
   return data;
 }

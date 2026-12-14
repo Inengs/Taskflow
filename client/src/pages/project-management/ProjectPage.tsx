@@ -7,7 +7,7 @@ export default function ProjectPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const { project, loading, error, notFound, refetch } = useProject(Number(projectId));
 
-  if (loading) {
+  if (loading && !project) {
     return <div className="h-24 bg-white border border-gray-200 rounded-xl animate-pulse" />;
   }
 
@@ -41,7 +41,7 @@ export default function ProjectPage() {
 
   return (
     <div className="space-y-6">
-      <ProjectHeader project={project} />
+      <ProjectHeader project={project} onMembersChanged={refetch} />
       <ProjectBoard projectId={project.id} />
     </div>
   );

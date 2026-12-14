@@ -49,3 +49,27 @@ export interface ProjectMember {
   avatar_url: string;
   role: ProjectRole;
 }
+
+// A pending invitation as seen by the invited user (GET /invitations/mine).
+export interface MyInvitation {
+  id: number;
+  project_id: number;
+  project_name: string;
+  role: ProjectRole; // "admin" or "member"
+  invited_by_username: string;
+  created_at: string;
+  expires_at: string;
+}
+
+// A pending invitation as seen by project admins (GET /projects/:id/invitations).
+export interface ProjectInvitationItem {
+  id: number;
+  project_id: number;
+  email: string;
+  role: ProjectRole;
+  status: string;
+  invited_by: number | null;
+  invited_by_username: string;
+  created_at: string;
+  expires_at: string;
+}

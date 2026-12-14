@@ -65,3 +65,8 @@ export interface TaskComment {
   can_edit: boolean; // author only
   can_delete: boolean; // author, or admin and above
 }
+
+// One row on the My Tasks page (GET /tasks/mine): a board card plus its project's name.
+export interface MyTask extends ProjectTask {
+  project_name: string;
+}

@@ -7,9 +7,10 @@ import EmailVerificationPage from "./pages/email-verification/EmailVerification"
 import NotificationsPage from "./pages/notifications/Notifications";
 import ProfilePage from "./pages/profile/Profile";
 import ProjectsPage from "./pages/project-management/ProjectsPage";
-import TaskPage from "./pages/task-creation/TaskForm";
+// import TaskPage from "./pages/task-creation/TaskForm";
 import WelcomePage from "./pages/welcome page/Welcome";
 import ProjectPage from "./pages/project-management/ProjectPage";
+import MyTasksPage from "./pages/my-tasks/MyTasksPage";
 
 // Protected Route Wrapper
 // Protected Route Wrapper — now returns Outlet, not children
@@ -68,7 +69,7 @@ function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId/*" element={<ProjectPage />} />
-          <Route path="/tasks" element={<TaskPage />} />
+          {/* <Route path="/tasks" element={<TaskPage />} /> */}
           <Route path="/messages" element={<div className="p-8">Messages page coming soon</div>} />
           <Route path="/settings" element={<div className="p-8">Settings page coming soon</div>} />
           <Route path="/calendar" element={<div className="p-8">Calendar page coming soon</div>} />
@@ -78,6 +79,7 @@ function App() {
           <Route path="/teams" element={<div className="p-8">Teams page coming soon</div>} />
           <Route path="/activity" element={<div className="p-8">Activity Log coming soon</div>} />
           <Route path="/projects/:projectId" element={<ProjectPage />} />
+          <Route path="/tasks" element={<MyTasksPage />} />
         </Route>
       </Route>
 

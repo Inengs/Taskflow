@@ -2,6 +2,7 @@ import logo from "../../assets/images/logo-2.svg";
 import { NavLink } from "react-router-dom";
 import ReminderCard from "./ReminderCard";
 import { mainMenu, teamMenu, type RouteConfig } from "../../config/routes";
+import SidebarProjects from "./SidebarProjects";
 
 function Section({ title, items }: { title: string; items: RouteConfig[] }) {
   return (
@@ -39,8 +40,9 @@ export default function Sidebar() {
         <span className="text-xl font-bold tracking-tight text-emerald-600">TaskFlow</span>
       </div>
 
-      <Section title="Main Menu" items={mainMenu} />
-      <Section title="Team" items={teamMenu} />
+    <Section title="Main Menu" items={mainMenu} />
+    <SidebarProjects />
+    <Section title="Team" items={teamMenu} />
 
       <div className="mt-auto">
         <ReminderCard

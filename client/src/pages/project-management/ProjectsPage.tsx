@@ -4,6 +4,7 @@ import { useProjectList } from "../../hooks/useProjectList"
 import ProjectCard from "./components/ProjectCard";
 import ProjectsSkeleton from "./components/ProjectsSkeleton";
 import NewProjectModal from "./components/NewProjectModal";
+import InvitationsBanner from "./components/InvitationsBanner";
 
 export default function ProjectsPage() {
   const { projects, loading, error, refetch } = useProjectList();
@@ -36,6 +37,8 @@ export default function ProjectsPage() {
           New Project
         </button>
       </div>
+
+      <InvitationsBanner onAccepted={refetch} /> 
 
       {loading ? (
         <ProjectsSkeleton />
