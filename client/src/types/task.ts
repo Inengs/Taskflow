@@ -55,3 +55,13 @@ export interface UpdateTaskInput {
   due_date: string | null; // null clears it
   assignees?: number[];
 }
+
+export interface TaskComment {
+  id: number;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+  author: TaskUserBrief | null; // null if the author's account was deleted
+  can_edit: boolean; // author only
+  can_delete: boolean; // author, or admin and above
+}

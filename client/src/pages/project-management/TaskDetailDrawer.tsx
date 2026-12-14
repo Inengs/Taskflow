@@ -7,6 +7,9 @@ import { useTaskDetail } from "../../hooks/useTaskDetail";
 import type { ProjectTask, TaskDetail, TaskPriority } from "../../types/task";
 import { columns } from "./taskColumns";
 import AssigneePicker from "./components/AssigneePicker";
+import SubtasksSection from "./components/SubtasksSection";
+import type { Subtask } from "../../types/task";
+import CommentsSection from "./components/CommentsSection";
 
 const priorities: { value: TaskPriority; label: string; active: string }[] = [
   { value: "low", label: "Low", active: "bg-sky-50 text-sky-700 border-sky-300" },
@@ -141,6 +144,27 @@ export default function TaskDetailDrawer({
     } finally {
       setSaving(false);
     }
+  }
+
+  // Keep the drawer's task and the board card in step with the subtask list.
+  function handleSubtasksChange(subtasks: Subtask[]) {
+    if (!task) return;
+    const updated = {
+      ...task,
+      subtasks,
+      subtask_total: subtasks.length,
+      subtask_done: subtasks.filter((s) => s.done).length,
+    };
+    setTask(updated);
+    onUpdated(updated);
+  }
+
+  // Keep the card's comment count in step with posts and deletes.
+  function handleCommentCountChange(delta: number) {
+    if (!task) return;
+    const updated = { ...task, comment_count: Math.max(0, task.comment_count + delta) };
+    setTask(updated);
+    onUpdated(updated);
   }
 
   async function handleDelete() {
@@ -286,7 +310,19 @@ export default function TaskDetailDrawer({
                 {task.creator ? ` by ${task.creator.username}` : ""}
               </p>
 
-              {/* Subtasks and comments go here (next steps). */}
+              <SubtasksSection
+                key={task.id}
+                taskId={task.id}
+                initial={task.subtasks}
+                onChange={handleSubtasksChange}
+              />
+
+              <CommentsSection
+                key={task.id}
+                taskId={task.id}
+                total={task.comment_count}
+                onCountChange={handleCommentCountChange}
+              />
 
               {actionError && <p className="text-sm text-red-600">{actionError}</p>}
             </div>

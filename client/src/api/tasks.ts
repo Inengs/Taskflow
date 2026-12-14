@@ -1,5 +1,5 @@
 import api from "../axios/api";
-import type { ProjectTask, TaskDetail, TaskStatus, UpdateTaskInput } from "../types/task";
+import type { ProjectTask, Subtask, TaskDetail, TaskStatus, UpdateTaskInput } from "../types/task";
 
 export async function updateTaskStatus(
   taskId: number,
@@ -28,4 +28,21 @@ export async function updateTask(
 export async function deleteTask(taskId: number): Promise<{ message: string }> {
   const { data } = await api.delete(`/tasks/${taskId}`);
   return data;
+}
+
+export async function addSubtask(taskId: number, title: string): Promise<{ message: string; subtask: Subtask }> {
+  const { data } = await api.post(`/tasks/${taskId}/subtasks`, { title });
+  return data;
+}
+
+export async function updateSubtask(
+  id: number,
+  patch: { title?: string; done?: boolean }
+): Promise<{ message: string; subtask: Subtask }> {
+  const { data } = await api.patch(`/subtasks/${id}`, patch);
+  return data;
+}
+
+export async function deleteSubtask(id: number): Promise<void> {
+  await api.delete(`/subtasks/${id}`);
 }
