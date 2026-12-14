@@ -107,3 +107,14 @@ type MyTask struct {
 	ProjectTask
 	ProjectName string `json:"project_name"`
 }
+
+// CalendarTask is a task as shown on the calendar: just enough to draw a chip and open the task.
+type CalendarTask struct {
+	ID          int       `json:"id"`
+	ProjectID   int       `json:"project_id"`
+	ProjectName string    `json:"project_name"`
+	Title       string    `json:"title"`
+	Status      string    `json:"status"`
+	Priority    string    `json:"priority"`
+	DueDate     time.Time `json:"due_date"` // never null here: the query filters on it
+}

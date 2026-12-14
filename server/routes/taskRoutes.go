@@ -19,5 +19,6 @@ func TaskRoutes(router *gin.Engine) {
 		tasks.POST("/:id/comments", controllers.CreateTaskComment)
 		tasks.POST("/:id/subtasks", controllers.CreateSubtask)
 		tasks.GET("/mine", controllers.ListMyTasks)
+		tasks.GET("/calendar", controllers.ListCalendarTasks)
 	}
 }

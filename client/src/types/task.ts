@@ -70,3 +70,14 @@ export interface TaskComment {
 export interface MyTask extends ProjectTask {
   project_name: string;
 }
+
+// One chip on the calendar (GET /tasks/calendar).
+export interface CalendarTask {
+  id: number;
+  project_id: number;
+  project_name: string;
+  title: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string;
+}

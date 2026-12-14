@@ -11,6 +11,7 @@ import ProjectsPage from "./pages/project-management/ProjectsPage";
 import WelcomePage from "./pages/welcome page/Welcome";
 import ProjectPage from "./pages/project-management/ProjectPage";
 import MyTasksPage from "./pages/my-tasks/MyTasksPage";
+import CalendarPage from "./pages/calendar/CalendarPage";
 
 // Protected Route Wrapper
 // Protected Route Wrapper — now returns Outlet, not children
@@ -72,7 +73,7 @@ function App() {
           {/* <Route path="/tasks" element={<TaskPage />} /> */}
           <Route path="/messages" element={<div className="p-8">Messages page coming soon</div>} />
           <Route path="/settings" element={<div className="p-8">Settings page coming soon</div>} />
-          <Route path="/calendar" element={<div className="p-8">Calendar page coming soon</div>} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/performance" element={<div className="p-8">Performance page coming soon</div>} />
           <Route path="/help" element={<div className="p-8">Help Center coming soon</div>} />
           <Route path="/members" element={<div className="p-8">Members page coming soon</div>} />
