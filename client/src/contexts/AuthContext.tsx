@@ -4,8 +4,11 @@ import api from "../axios/api";
 // Types
 interface User {
   id: number;
+  user_id?: number;
   username: string;
   email: string;
+  verified?: boolean;
+  created_at?: string;
 }
 
 interface AuthContextValue {

@@ -300,7 +300,7 @@ func MeFunc(c *gin.Context) {
 
 	var user models.UserResponse // struct to hold users data
 	// fetches user public data
-	err := db.QueryRow(`SELECT id, username, email FROM users WHERE id=$1`, uid).Scan(&user.UserID, &user.Username, &user.Email)
+	err := db.QueryRow(`SELECT id, username, email, COALESCE(verified,FALSE), created_at FROM users WHERE id=$1`, uid).Scan(&user.UserID, &user.Username, &user.Email, &user.Verified, &user.CreatedAt)
 	if err == sql.ErrNoRows {
 		slog.Warn("User not found in DB", "user_id", uid)
 		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})

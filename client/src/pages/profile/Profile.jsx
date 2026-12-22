@@ -1,156 +1,36 @@
-// Profile.jsx
-import { useEffect, useState } from "react";
-import Header from "../../components/header/Header";
-import api from "../../axios/api";
+import { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
-
-const toArray = (data, key) =>
-  Array.isArray(data) ? data : Array.isArray(data?.[key]) ? data[key] : [];
-
-// API may send is_read (snake_case) or isRead (camelCase)
-const isUnread = (n) => !(n.is_read ?? n.isRead);
-
-const Stat = ({ label, value, accent = "text-emerald-600" }) => (
-  <div className="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm">
-    <p className="text-xs uppercase tracking-wider text-gray-400 font-semibold">
-      {label}
-    </p>
-    <p className={`text-3xl font-bold mt-1 ${accent}`}>{value}</p>
-  </div>
-);
-
-const Row = ({ label, children }) => (
-  <div className="flex items-center justify-between gap-4 py-3 border-b border-gray-100 last:border-0">
-    <span className="text-sm text-gray-500">{label}</span>
-    <span className="text-sm font-medium text-gray-800 text-right break-all">
-      {children}
-    </span>
-  </div>
-);
+import api from "../../axios/api";
 
 export default function Profile() {
-  const { user, logout } = useAuth();
-  const [projects, setProjects] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [notifications, setNotifications] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
-
-  useEffect(() => {
-    if (!user) return;
-    api
-      .get("/projects/")
-      .then((r) => setProjects(toArray(r.data, "projects")))
-      .catch((e) => console.error("Failed to fetch projects:", e));
-    api
-      .get("/tasks/")
-      .then((r) => setTasks(toArray(r.data, "tasks")))
-      .catch((e) => console.error("Failed to fetch tasks:", e));
-    api
-      .get(`/notifications/${user.user_id}`)
-      .then((r) => setNotifications(toArray(r.data, "notifications")))
-      .catch((e) => console.error("Failed to fetch notifications:", e));
-  }, [user?.user_id]);
-
-  if (!user) return <p className="p-8 text-gray-600">Please log in to view your profile.</p>;
-
-  const displayName = user.username || user.name || user.full_name || "User";
-  const initials = displayName
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-  const done = tasks.filter((t) => t.status === "done").length;
-  const inProgress = tasks.filter((t) => t.status === "in-progress").length;
-  const rate = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const verified = user.is_verified ?? user.email_verified;
-  const joined = user.created_at
-    ? new Date(user.created_at).toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
-      })
-    : null;
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <Header
-        unreadCount={notifications.filter(isUnread).length}
-        onSearchChange={setSearchQuery}
-        searchQuery={searchQuery}
-        user={user}
-      />
-
-      <main className="pt-24 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-        {/* identity */}
-        <div className="bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-emerald-200/50">
-          <div className="flex items-center gap-5">
-            <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-2xl font-bold ring-4 ring-white/30">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight truncate">
-                {displayName}
-              </h1>
-              {user.email && (
-                <p className="text-emerald-50 text-sm mt-1 truncate">{user.email}</p>
-              )}
-              {joined && (
-                <p className="text-emerald-100 text-xs mt-1">Member since {joined}</p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* real stats */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-6">
-          <Stat label="Projects" value={projects.length} />
-          <Stat label="Tasks" value={tasks.length} accent="text-teal-600" />
-          <Stat label="Done" value={done} />
-          <Stat label="In progress" value={inProgress} accent="text-cyan-600" />
-        </div>
-
-        <div className="mt-6 bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-bold text-gray-800">Completion rate</h3>
-            <span className="text-emerald-600 font-bold">{rate}%</span>
-          </div>
-          <div className="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all"
-              style={{ width: `${rate}%` }}
-            />
-          </div>
-          <p className="text-xs text-gray-500 mt-2">
-            {done} of {tasks.length} tasks completed
-          </p>
-        </div>
-
-        {/* account details: only real fields */}
-        <div className="mt-6 bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
-          <h3 className="font-bold text-gray-800 mb-1">Account</h3>
-          <Row label="Username">{displayName}</Row>
-          {user.email && <Row label="Email">{user.email}</Row>}
-          {verified !== undefined && (
-            <Row label="Email status">
-              {verified ? (
-                <span className="text-emerald-600">Verified</span>
-              ) : (
-                <span className="text-amber-600">Not verified</span>
-              )}
-            </Row>
-          )}
-        </div>
-
-        {typeof logout === "function" && (
-          <button
-            onClick={logout}
-            className="mt-6 w-full sm:w-auto px-5 py-2.5 rounded-full border border-red-200 text-red-600 font-semibold text-sm hover:bg-red-50 transition"
-          >
-            Log out
-          </button>
-        )}
-      </main>
-    </div>
-  );
+  const { user, setUser } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ username: user?.username || "", email: user?.email || "" });
+  const [password, setPassword] = useState({ current_password: "", new_password: "" });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  if (!user) return <p className="p-8 text-gray-600">Loading profile…</p>;
+  const username = user.username || "User";
+  const initials = username.split(/[\s_-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const update = async (event) => {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try { const response = await api.patch("/users/me", form); setUser(response.data.user); setForm({ username: response.data.user.username, email: response.data.user.email }); setEditing(false); setMessage("Profile updated successfully."); }
+    catch (err) { setError(err.response?.data?.error || "Could not update your profile."); }
+    finally { setBusy(false); }
+  };
+  const changePassword = async (event) => {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try { await api.patch("/users/me/password", password); setPassword({ current_password: "", new_password: "" }); setMessage("Password updated successfully."); }
+    catch (err) { setError(err.response?.data?.error || "Could not update your password."); }
+    finally { setBusy(false); }
+  };
+  const field = "mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm text-gray-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100";
+  return <div className="mx-auto max-w-3xl space-y-6 py-3">
+    <div><h1 className="text-2xl font-bold text-gray-900">Profile</h1><p className="mt-1 text-sm text-gray-500">Manage your personal information and password.</p></div>
+    {(message || error) && <p role="status" className={`rounded-lg px-4 py-3 text-sm ${error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{error || message}</p>}
+    <section className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6"><div className="flex items-center gap-4"><div aria-label={`${username} initials`} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-800">{initials}</div><div className="min-w-0"><h2 className="truncate text-lg font-bold text-gray-900">{username}</h2><p className="truncate text-sm text-gray-500">{user.email}</p></div></div>
+    <div className="mt-5 border-t border-gray-100 pt-4"><h3 className="font-semibold text-gray-900">Personal information</h3>{editing ? <form onSubmit={update} className="mt-4 space-y-4"><label className="block text-sm font-medium text-gray-700">Username<input className={field} required minLength="3" maxLength="20" pattern="[A-Za-z0-9_-]+" value={form.username} onChange={(e)=>setForm({...form,username:e.target.value})}/></label><label className="block text-sm font-medium text-gray-700">Email<input className={field} type="email" required value={form.email} onChange={(e)=>setForm({...form,email:e.target.value})}/></label><div className="flex gap-3"><button disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{busy?"Saving…":"Save changes"}</button><button type="button" onClick={()=>{setEditing(false);setForm({username:user.username,email:user.email});setError("");}} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700">Cancel</button></div></form> : <><dl className="mt-3 divide-y divide-gray-100 text-sm"><div className="flex justify-between gap-4 py-3"><dt className="text-gray-500">Email status</dt><dd className={user.verified?"font-medium text-emerald-700":"font-medium text-amber-700"}>{user.verified?"Verified":"Not verified"}</dd></div><div className="flex justify-between gap-4 py-3"><dt className="text-gray-500">Member since</dt><dd className="text-right text-gray-800">{user.created_at?new Date(user.created_at).toLocaleDateString():"—"}</dd></div></dl><button onClick={()=>{setEditing(true);setMessage("");}} className="mt-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Edit profile</button></>}</div></section>
+    <section className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6"><h2 className="font-semibold text-gray-900">Change password</h2><form onSubmit={changePassword} className="mt-4 space-y-4"><label className="block text-sm font-medium text-gray-700">Current password<input className={field} type="password" autoComplete="current-password" required value={password.current_password} onChange={(e)=>setPassword({...password,current_password:e.target.value})}/></label><label className="block text-sm font-medium text-gray-700">New password<input className={field} type="password" autoComplete="new-password" minLength="6" maxLength="32" required value={password.new_password} onChange={(e)=>setPassword({...password,new_password:e.target.value})}/><span className="mt-1 block text-xs text-gray-500">Use 6–32 characters.</span></label><button disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Update password</button></form></section>
+  </div>;
 }
