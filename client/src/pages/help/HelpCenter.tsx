@@ -1,0 +1,33 @@
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, BookOpen, CheckSquare, FolderKanban, Search, Users, X } from "lucide-react";
+
+const articles = [
+  { slug: "create-project", category: "Projects", title: "Create and organize a project", summary: "Set up a project to bring related work together.", body: "Open Projects and choose the new project action. Add a name and description to give your team a shared place to organize work." },
+  { slug: "manage-tasks", category: "Tasks", title: "Create and manage tasks", summary: "Add tasks, set details, and keep work moving.", body: "Create tasks from a project board or your task view. Open a task to update its details, assign a teammate, add comments, or manage subtasks." },
+  { slug: "invite-teammates", category: "Collaboration", title: "Invite teammates to a project", summary: "Work together by adding members to your projects.", body: "Use the project members controls to view and manage project membership. Invitations appear in the invitations area when they are available to you." },
+  { slug: "live-updates", category: "Getting started", title: "Understand live updates", summary: "See task and project changes as your team makes them.", body: "TaskFlow keeps project activity in sync so changes made by teammates can appear without manually refreshing the page." },
+  { slug: "calendar", category: "Tasks", title: "View upcoming work in Calendar", summary: "Review tasks and deadlines in a calendar view.", body: "Open Calendar from the sidebar to see scheduled tasks and upcoming deadlines. Use it to get a time-based view of your work." },
+  { slug: "profile", category: "Account", title: "Update your profile", summary: "Manage the profile information shown in TaskFlow.", body: "Open your profile from the account menu to review and update your personal profile details." },
+];
+const categories = [
+  { name: "Getting started", description: "Learn the essentials of TaskFlow.", icon: BookOpen },
+  { name: "Tasks", description: "Create, organize, and track work.", icon: CheckSquare },
+  { name: "Projects", description: "Keep team work organized.", icon: FolderKanban },
+  { name: "Collaboration", description: "Work together with your team.", icon: Users },
+];
+
+export default function HelpCenter() {
+  const { articleSlug } = useParams();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const article = articles.find((item) => item.slug === articleSlug);
+  const results = useMemo(() => articles.filter((item) => (!category || item.category === category) && `${item.title} ${item.summary} ${item.body} ${item.category}`.toLowerCase().includes(query.toLowerCase())), [query, category]);
+  if (articleSlug) return <div className="mx-auto max-w-4xl py-4"><Link to="/help" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-900"><ArrowLeft size={16}/> Help Center</Link>{article ? <article className="mt-8 rounded-2xl border border-gray-200 bg-white p-8"><p className="text-sm font-semibold text-emerald-700">{article.category}</p><h1 className="mt-2 text-3xl font-bold text-gray-900">{article.title}</h1><p className="mt-4 leading-7 text-gray-600">{article.body}</p></article> : <div className="mt-8 rounded-xl bg-white p-8">Article not found.</div>}</div>;
+  return <div className="mx-auto max-w-6xl space-y-10 py-3">
+    <section className="rounded-2xl border border-emerald-100 bg-emerald-50/70 px-6 py-12 text-center sm:px-12"><p className="text-sm font-bold uppercase tracking-widest text-emerald-700">TaskFlow Help Center</p><h1 className="mt-3 text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">How can we help you?</h1><p className="mx-auto mt-3 max-w-xl text-gray-600">Find practical answers and guides to help your team get work done.</p><div className="mx-auto mt-7 flex max-w-2xl items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 shadow-sm focus-within:ring-2 focus-within:ring-emerald-500"><Search size={20} className="shrink-0 text-gray-400"/><input aria-label="Search help articles" value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Search help articles..." className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none"/>{query && <button onClick={()=>setQuery("")} aria-label="Clear search" className="rounded p-1 text-gray-500 hover:bg-gray-100"><X size={18}/></button>}</div></section>
+    {!query && <section><h2 className="mb-4 text-xl font-bold text-gray-900">Browse by category</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{categories.map(({name,description,icon:Icon})=><button key={name} onClick={()=>setCategory(category===name?"":name)} className={`rounded-xl border bg-white p-5 text-left transition hover:border-emerald-300 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${category===name?"border-emerald-500 ring-1 ring-emerald-500":"border-gray-200"}`}><Icon size={21} className="text-emerald-700"/><h3 className="mt-4 font-bold text-gray-900">{name}</h3><p className="mt-1 text-sm text-gray-500">{description}</p><p className="mt-3 text-xs font-medium text-gray-400">{articles.filter(a=>a.category===name).length} articles</p></button>)}</div></section>}
+    <section><div className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold text-gray-900">{query ? "Search results" : category || "Popular articles"}</h2>{category && <button onClick={()=>setCategory("")} className="text-sm font-semibold text-emerald-700">Clear filter</button>}</div>{results.length ? <div className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">{results.map(a=><Link key={a.slug} to={`/help/${a.slug}`} className="block p-5 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500"><span className="text-xs font-semibold text-emerald-700">{a.category}</span><h3 className="mt-1 font-semibold text-gray-900">{a.title}</h3><p className="mt-1 text-sm text-gray-600">{a.summary}</p></Link>)}</div>:<div className="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center"><Search className="mx-auto text-gray-400"/><h3 className="mt-3 font-semibold text-gray-900">No articles found</h3><p className="mt-1 text-sm text-gray-500">Try another search or clear the category filter.</p><button onClick={()=>{setQuery("");setCategory("");}} className="mt-4 text-sm font-semibold text-emerald-700">Clear search</button></div>}</section>
+    <p className="border-t border-gray-200 pt-6 text-sm text-gray-500">Need a hand? Browse the guides above or reach out to your workspace administrator.</p>
+  </div>;
+}
