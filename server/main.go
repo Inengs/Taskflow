@@ -110,6 +110,7 @@ func main() {
 	routes.WsRoutes(router)
 	routes.NotificationRoutes(router)
 	routes.DashboardRoutes(router)
+	routes.ConversationRoutes(router)
 
 	// Set trusted proxies
 	if err := router.SetTrustedProxies([]string{"127.0.0.1"}); err != nil {
