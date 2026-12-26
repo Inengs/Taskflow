@@ -9,6 +9,7 @@ import (
 func UserRoutes(router *gin.Engine) {
 	users := router.Group("/users")
 	{
+		users.GET("/me", middleware.AuthMiddleware(), controllers.GetMe)
 		users.PATCH("/me", middleware.AuthMiddleware(), controllers.UpdateMyProfile)
 		users.PATCH("/me/password", middleware.AuthMiddleware(), controllers.ChangeMyPassword)
 		users.GET("/", middleware.AuthMiddleware(), controllers.UserListFunc)
