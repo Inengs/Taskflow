@@ -11,7 +11,7 @@ func UserRoutes(router *gin.Engine) {
 	{
 		users.GET("/me", middleware.AuthMiddleware(), controllers.GetMe)
 		users.PATCH("/me", middleware.AuthMiddleware(), controllers.UpdateMyProfile)
-		users.PATCH("/me/password", middleware.AuthMiddleware(), controllers.ChangeMyPassword)
+		users.PATCH("/me/password", middleware.RateLimitMiddleware(), middleware.AuthMiddleware(), controllers.ChangeMyPassword)
 		users.GET("/", middleware.AuthMiddleware(), controllers.UserListFunc)
 		users.GET("/:id", middleware.AuthMiddleware(), controllers.UserDetailsFunc)
 	}

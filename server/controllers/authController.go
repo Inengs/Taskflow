@@ -16,6 +16,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+const (
+	minPasswordLength = 6
+	maxPasswordLength = 32
+)
+
 type User struct {
 	Username string `json:"username" binding:"required,min=3,max=20"`
 	Email    string `json:"email" binding:"required"`
@@ -85,7 +90,7 @@ func RegisterFunc(c *gin.Context) {
 
 	// cleans up the password
 	user.Password = SanitizeInput(user.Password)
-	if len(user.Password) < 6 || len(user.Password) > 32 {
+	if len(user.Password) < minPasswordLength || len(user.Password) > maxPasswordLength {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "password length must be between 6 and 32 characters"})
 		return
 	}
@@ -228,7 +233,7 @@ func LoginFunc(c *gin.Context) {
 
 	// sanitize the password
 	login.Password = SanitizeInput(login.Password)
-	if len(login.Password) < 6 || len(login.Password) > 32 {
+	if len(login.Password) < minPasswordLength || len(login.Password) > maxPasswordLength {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Password length must be between 6 and 32 characters"})
 		return
 	}

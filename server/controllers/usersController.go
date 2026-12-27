@@ -1,22 +1,26 @@
 package controllers
 
 import (
+	"crypto/subtle"
 	"database/sql"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Inengs/realtime-task-app/models"
-	"github.com/Inengs/realtime-task-app/utils"
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"github.com/lib/pq"
 	"golang.org/x/crypto/bcrypt"
 )
 
-var sendProfileVerificationEmail = utils.SendVerificationEmail
+var profileValidator = validator.New()
 
 func GetMe(c *gin.Context) {
 	db := c.MustGet("db").(*sql.DB)
@@ -74,135 +78,215 @@ func GetMe(c *gin.Context) {
 
 func UpdateMyProfile(c *gin.Context) {
 	db := c.MustGet("db").(*sql.DB)
-	uid, ok := c.Get("user_id")
-	if !ok {
+	userID, exists := c.Get("user_id")
+	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
 		return
 	}
-	var input struct {
-		Username *string `json:"username"`
-		Email    *string `json:"email"`
-	}
-	if err := c.ShouldBindJSON(&input); err != nil || (input.Username == nil && input.Email == nil) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Username or email is required"})
+	uid, ok := userID.(int)
+	if !ok {
+		slog.Error("Invalid user_id in context", "endpoint", "PATCH /users/me")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 		return
 	}
-	var username, email string
-	var err error
+
+	var input struct {
+		Username  *string `json:"username"`
+		AvatarURL *string `json:"avatar_url"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		if errors.Is(err, io.EOF) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Nothing to update"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+	if input.Username == nil && input.AvatarURL == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nothing to update"})
+		return
+	}
+
+	var username *string
 	if input.Username != nil {
-		username, err = SanitizeUsername(*input.Username)
+		sanitized, err := SanitizeUsername(*input.Username)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-	}
-	if input.Email != nil {
-		email, err = SanitizeEmail(*input.Email)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		if err := profileValidator.Var(sanitized, "required,min=3,max=20"); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Username must be 3 to 20 characters"})
 			return
 		}
+		username = &sanitized
 	}
-	var token string
-	var expiry time.Time
-	if input.Email != nil {
-		var currentEmail string
-		if err := db.QueryRow(`SELECT email FROM users WHERE id=$1`, uid).Scan(&currentEmail); err != nil {
-			if err == sql.ErrNoRows {
-				c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
-				return
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+
+	var avatarURL *string
+	if input.AvatarURL != nil {
+		value := strings.TrimSpace(*input.AvatarURL)
+		if utf8.RuneCountInString(value) > 500 || profileValidator.Var(value, "max=500") != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Avatar URL must be 500 characters or fewer"})
 			return
 		}
-		if email != currentEmail {
-			token, err = utils.GenerateVerificationToken()
-			if err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not generate verification token"})
+		if value != "" {
+			parsedURL, err := url.Parse(value)
+			if err != nil || !parsedURL.IsAbs() || parsedURL.Host == "" || parsedURL.Hostname() == "" ||
+				(!strings.EqualFold(parsedURL.Scheme, "http") && !strings.EqualFold(parsedURL.Scheme, "https")) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Avatar URL must be an absolute HTTP or HTTPS URL"})
 				return
 			}
-			expiry = time.Now().Add(24 * time.Hour)
 		}
+		avatarURL = &value
 	}
-	var user models.UserResponse
-	query := `UPDATE users SET username=COALESCE($1,username), email=COALESCE($2,email), verified=CASE WHEN $2 IS NOT NULL AND email<>$2 THEN FALSE ELSE verified END, verification_token=CASE WHEN $2 IS NOT NULL AND email<>$2 THEN $3 ELSE verification_token END, verification_token_expiry=CASE WHEN $2 IS NOT NULL AND email<>$2 THEN $4 ELSE verification_token_expiry END WHERE id=$5 RETURNING id,username,email,COALESCE(verified,FALSE),created_at`
-	var usernameArg, emailArg any
-	if input.Username != nil {
-		usernameArg = username
-	}
-	if input.Email != nil {
-		emailArg = email
-	}
-	err = db.QueryRow(query, usernameArg, emailArg, nullableString(token), nullableTime(expiry), uid).Scan(&user.UserID, &user.Username, &user.Email, &user.Verified, &user.CreatedAt)
+
+	tx, err := db.Begin()
 	if err != nil {
-		var pqErr *pq.Error
-		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
-			field := "Username"
-			if strings.Contains(pqErr.Constraint, "email") {
-				field = "Email"
-			}
-			c.JSON(http.StatusConflict, gin.H{"error": field + " already taken"})
-			return
-		}
-		slog.Error("Profile update failed", "error", err)
+		slog.Error("Profile update transaction failed", "user_id", uid, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
 		return
 	}
-	if input.Email != nil && token != "" {
-		if err := sendProfileVerificationEmail(user.Email, token); err != nil {
-			slog.Error("Verification email failed", "user_id", user.UserID, "error", err)
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Email updated but verification email could not be sent"})
+	defer tx.Rollback()
+
+	var currentUsername, currentAvatarURL string
+	if err := tx.QueryRow(`SELECT username, COALESCE(avatar_url, '') FROM users WHERE id = $1 FOR UPDATE`, uid).Scan(&currentUsername, &currentAvatarURL); err != nil {
+		if err == sql.ErrNoRows {
+			c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
 			return
 		}
+		slog.Error("Current profile lookup failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	var usernameArg, avatarURLArg any
+	if username != nil && *username != currentUsername {
+		usernameArg = *username
+	}
+	if avatarURL != nil && *avatarURL != currentAvatarURL {
+		avatarURLArg = *avatarURL
+	}
+	if usernameArg == nil && avatarURLArg == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nothing to update"})
+		return
+	}
+
+	var user struct {
+		ID          int       `json:"id"`
+		Username    string    `json:"username"`
+		Email       string    `json:"email"`
+		Verified    bool      `json:"verified"`
+		AvatarURL   string    `json:"avatar_url"`
+		CreatedAt   time.Time `json:"created_at"`
+		Preferences struct {
+			WeekStart string `json:"week_start"`
+		} `json:"preferences"`
+	}
+
+	err = tx.QueryRow(`
+		UPDATE users
+		SET username = COALESCE($1, username), avatar_url = COALESCE($2, avatar_url)
+		WHERE id = $3
+		RETURNING id, username, email, COALESCE(verified, FALSE),
+		          COALESCE(avatar_url, ''), COALESCE(created_at, NOW())
+	`, usernameArg, avatarURLArg, uid).Scan(
+		&user.ID, &user.Username, &user.Email, &user.Verified,
+		&user.AvatarURL, &user.CreatedAt,
+	)
+	if err != nil {
+		var pqErr *pq.Error
+		if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+			c.JSON(http.StatusConflict, gin.H{"error": "Username is already taken"})
+			return
+		}
+		slog.Error("Profile update failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	err = tx.QueryRow(`SELECT week_start FROM user_settings WHERE user_id = $1`, uid).Scan(&user.Preferences.WeekStart)
+	if err == sql.ErrNoRows {
+		user.Preferences.WeekStart = "monday"
+	} else if err != nil {
+		slog.Error("User preferences lookup failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
+		slog.Error("Profile update commit failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Profile updated", "user": user})
-}
-func nullableString(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
-}
-func nullableTime(t time.Time) any {
-	if t.IsZero() {
-		return nil
-	}
-	return t
 }
 
 func ChangeMyPassword(c *gin.Context) {
 	db := c.MustGet("db").(*sql.DB)
-	uid, ok := c.Get("user_id")
-	if !ok {
+	userID, exists := c.Get("user_id")
+	if !exists {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
 		return
 	}
-	var input struct {
-		CurrentPassword string `json:"current_password" binding:"required"`
-		NewPassword     string `json:"new_password" binding:"required,min=6,max=32"`
-	}
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "New password must be 6 to 32 characters and current password is required"})
+	uid, ok := userID.(int)
+	if !ok {
+		slog.Error("Invalid user_id in context", "endpoint", "PATCH /users/me/password")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
 		return
 	}
+
+	var input struct {
+		CurrentPassword string `json:"current_password" binding:"required"`
+		NewPassword     string `json:"new_password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Current password and new password are required"})
+		return
+	}
+
+	currentPassword := SanitizeInput(input.CurrentPassword)
+	newPassword := SanitizeInput(input.NewPassword)
+	if len(newPassword) > 72 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "New password must not exceed 72 bytes"})
+		return
+	}
+	if len(newPassword) < minPasswordLength || len(newPassword) > maxPasswordLength {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Password length must be between 6 and 32 characters"})
+		return
+	}
+
 	var hash string
-	if err := db.QueryRow(`SELECT password FROM users WHERE id=$1`, uid).Scan(&hash); err != nil {
+	if err := db.QueryRow(`SELECT password FROM users WHERE id = $1`, uid).Scan(&hash); err != nil {
+		if err == sql.ErrNoRows {
+			c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+			return
+		}
+		slog.Error("Password lookup failed", "user_id", uid, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
 		return
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(input.CurrentPassword)) != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Current password is incorrect"})
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(currentPassword)) != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "Current password is incorrect"})
 		return
 	}
-	newHash, err := bcrypt.GenerateFromPassword([]byte(input.NewPassword), bcrypt.DefaultCost)
+	if subtle.ConstantTimeCompare([]byte(currentPassword), []byte(newPassword)) == 1 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "New password must be different from the current password"})
+		return
+	}
+
+	newHash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
 	if err != nil {
+		slog.Error("Password hash generation failed", "user_id", uid, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Could not hash password"})
 		return
 	}
-	if _, err = db.Exec(`UPDATE users SET password=$1 WHERE id=$2`, string(newHash), uid); err != nil {
+	if _, err = db.Exec(`UPDATE users SET password = $1 WHERE id = $2`, string(newHash), uid); err != nil {
+		slog.Error("Password update failed", "user_id", uid, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
 		return
 	}
+
+	// TODO(sessions): other devices stay logged in (stateless JWT, accepted for v1).
+	// TODO(notifications): email the user that their password changed.
 	c.JSON(http.StatusOK, gin.H{"message": "Password updated"})
 }
 
