@@ -18,6 +18,60 @@ import (
 
 var sendProfileVerificationEmail = utils.SendVerificationEmail
 
+func GetMe(c *gin.Context) {
+	db := c.MustGet("db").(*sql.DB)
+
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+		return
+	}
+	uid, ok := userID.(int)
+	if !ok {
+		slog.Error("Invalid user_id in context", "endpoint", "GET /users/me")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	var user struct {
+		ID          int       `json:"id"`
+		Username    string    `json:"username"`
+		Email       string    `json:"email"`
+		Verified    bool      `json:"verified"`
+		AvatarURL   string    `json:"avatar_url"`
+		CreatedAt   time.Time `json:"created_at"`
+		Preferences struct {
+			WeekStart string `json:"week_start"`
+		} `json:"preferences"`
+	}
+
+	err := db.QueryRow(`
+		SELECT u.id, u.username, u.email, COALESCE(u.verified, FALSE),
+		       COALESCE(u.avatar_url, ''), COALESCE(u.created_at, NOW()),
+		       COALESCE(s.week_start, 'monday')
+		FROM users u
+		LEFT JOIN user_settings s ON s.user_id = u.id
+		WHERE u.id = $1
+	`, uid).Scan(
+		&user.ID, &user.Username, &user.Email, &user.Verified,
+		&user.AvatarURL, &user.CreatedAt, &user.Preferences.WeekStart,
+	)
+	if err == sql.ErrNoRows {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+	if err != nil {
+		slog.Error("Current user lookup failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "User info retrieved",
+		"user":    user,
+	})
+}
+
 func UpdateMyProfile(c *gin.Context) {
 	db := c.MustGet("db").(*sql.DB)
 	uid, ok := c.Get("user_id")
