@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, User, Settings, LogOut } from "lucide-react";
+import { useCurrentUser } from "../../contexts/CurrentUserContext";
+import Avatar from "../../pages/project-management/components/Avatar";
 
 export default function ProfileDropdown() {
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
+    const { user, loading } = useCurrentUser();
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -39,13 +42,9 @@ export default function ProfileDropdown() {
                 aria-expanded={open}
                 aria-haspopup="menu"
             >
-                <img
-                src="https://i.pravatar.cc/150?img=12"
-                alt="Peter Gabrielle"
-                className="w-8 h-8 rounded-full object-cover"
-                />
-                <span className="text-sm font-medium text-gray-900">
-                Peter Gabrielle
+                {loading && !user ? <span className="h-8 w-8 animate-pulse rounded-full bg-gray-200" /> : <Avatar name={user?.username ?? "User"} url={user?.avatar_url || undefined} />}
+                <span className={`text-sm font-medium text-gray-900 ${loading && !user ? "h-4 w-24 animate-pulse rounded bg-gray-200 text-transparent" : ""}`}>
+                {user?.username ?? (loading ? "Loading" : "Account")}
                 </span>
                 <ChevronDown
                 className={`w-4 h-4 text-gray-500 transition-transform ${
@@ -59,10 +58,8 @@ export default function ProfileDropdown() {
                 <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50">
                 {/* User info header */}
                 <div className="px-3 py-2 border-b border-gray-100">
-                    <p className="text-sm font-medium text-gray-900">Peter Gabrielle</p>
-                    <p className="text-xs text-gray-500 truncate">
-                    peter@example.com
-                    </p>
+                    <p className="text-sm font-medium text-gray-900">{user?.username ?? "Account"}</p>
+                    <p className="text-xs text-gray-500 truncate">{user?.email ?? ""}</p>
                 </div>
 
                 {/* Menu items */}
@@ -74,7 +71,7 @@ export default function ProfileDropdown() {
                     Profile
                 </button>
                 <button
-                    onClick={() => handleMenuClick("/settings")}
+                    onClick={() => handleMenuClick("/settings/profile")}
                     className="flex items-center gap-2 w-full px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
                 >
                     <Settings className="w-4 h-4 text-gray-400" />
