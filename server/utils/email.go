@@ -81,6 +81,6 @@ func SendVerificationEmail(toEmail, token string) error {
 		return err
 	}
 
-	log.Printf("Verification email sent to %s with token %s", toEmail, token)
+	log.Printf("Verification email sent")
 	return nil
 }

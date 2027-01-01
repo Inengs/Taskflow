@@ -364,29 +364,64 @@ func ResendVerificationEmail(c *gin.Context) {
 		return
 	}
 
-	// regenerate new token
-	token, err := utils.GenerateVerificationToken()
-	if err != nil {
-		// if it dails return error
-		slog.Error("Token generation failed", "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to generate token"})
-		return
-	}
-
-	// set expiry to a day
-	expiry := time.Now().Add(24 * time.Hour)
-	if _, err := db.Exec(`UPDATE users SET verification_token = $1, verification_token_expiry = $2 WHERE id = $3`, token, expiry, userID); err != nil {
-		slog.Error("Token update failed", "error", err.Error())
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
-		return
-	}
-
-	if err := utils.SendVerificationEmail(email, token); err != nil {
-		slog.Error("Email send failed", "email", email, "error", err.Error())
+	if err := issueVerificationEmail(db, userID, email); err != nil {
+		slog.Error("Verification email resend failed", "user_id", userID, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to send verification email"})
 		return
 	}
 
 	slog.Info("Verification email resent", "user_id", userID, "email", email)
 	c.JSON(http.StatusOK, gin.H{"message": "Verification email resent successfully"})
+}
+
+// ResendMyVerificationEmail sends a verification link to the authenticated user's address.
+func ResendMyVerificationEmail(c *gin.Context) {
+	db := c.MustGet("db").(*sql.DB)
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+		return
+	}
+	uid, ok := userID.(int)
+	if !ok {
+		slog.Error("Invalid user_id in context", "endpoint", "POST /users/me/resend-verification")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	var email string
+	var verified bool
+	if err := db.QueryRow(`SELECT email, COALESCE(verified, FALSE) FROM users WHERE id = $1`, uid).Scan(&email, &verified); err != nil {
+		if err == sql.ErrNoRows {
+			c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+			return
+		}
+		slog.Error("Verification email user lookup failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+	if verified {
+		c.JSON(http.StatusOK, gin.H{"message": "Your email is already verified"})
+		return
+	}
+	if err := issueVerificationEmail(db, uid, email); err != nil {
+		slog.Error("Verification email resend failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to send verification email"})
+		return
+	}
+
+	slog.Info("Verification email resent", "user_id", uid)
+	c.JSON(http.StatusOK, gin.H{"message": "Verification email resent successfully"})
+}
+
+func issueVerificationEmail(db *sql.DB, userID int, email string) error {
+	token, err := utils.GenerateVerificationToken()
+	if err != nil {
+		return err
+	}
+	expiry := time.Now().Add(24 * time.Hour)
+	if _, err := db.Exec(`UPDATE users SET verification_token = $1, verification_token_expiry = $2 WHERE id = $3`, token, expiry, userID); err != nil {
+		return err
+	}
+	return utils.SendVerificationEmail(email, token)
 }
