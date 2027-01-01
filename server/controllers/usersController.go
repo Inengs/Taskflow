@@ -220,6 +220,81 @@ func UpdateMyProfile(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Profile updated", "user": user})
 }
 
+func UpdateMyPreferences(c *gin.Context) {
+	db := c.MustGet("db").(*sql.DB)
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+		return
+	}
+	uid, ok := userID.(int)
+	if !ok {
+		slog.Error("Invalid user_id in context", "endpoint", "PATCH /users/me/preferences")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Internal server error"})
+		return
+	}
+
+	var input struct {
+		WeekStart string `json:"week_start"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		if errors.Is(err, io.EOF) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "week_start is required"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
+		return
+	}
+	if input.WeekStart != "monday" && input.WeekStart != "sunday" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "week_start must be monday or sunday"})
+		return
+	}
+
+	if _, err := db.Exec(`
+		INSERT INTO user_settings (user_id, week_start)
+		VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET week_start = EXCLUDED.week_start
+	`, uid, input.WeekStart); err != nil {
+		slog.Error("User preferences update failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	var user struct {
+		ID          int       `json:"id"`
+		Username    string    `json:"username"`
+		Email       string    `json:"email"`
+		Verified    bool      `json:"verified"`
+		AvatarURL   string    `json:"avatar_url"`
+		CreatedAt   time.Time `json:"created_at"`
+		Preferences struct {
+			WeekStart string `json:"week_start"`
+		} `json:"preferences"`
+	}
+	err := db.QueryRow(`
+		SELECT u.id, u.username, u.email, COALESCE(u.verified, FALSE),
+		       COALESCE(u.avatar_url, ''), COALESCE(u.created_at, NOW()),
+		       COALESCE(s.week_start, 'monday')
+		FROM users u
+		LEFT JOIN user_settings s ON s.user_id = u.id
+		WHERE u.id = $1
+	`, uid).Scan(
+		&user.ID, &user.Username, &user.Email, &user.Verified,
+		&user.AvatarURL, &user.CreatedAt, &user.Preferences.WeekStart,
+	)
+	if err == sql.ErrNoRows {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+	if err != nil {
+		slog.Error("Updated user preferences lookup failed", "user_id", uid, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Database error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Preferences updated", "user": user})
+}
+
 func ChangeMyPassword(c *gin.Context) {
 	db := c.MustGet("db").(*sql.DB)
 	userID, exists := c.Get("user_id")
