@@ -4,8 +4,10 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useCalendarTasks } from "../../hooks/useCalendarTasks";
 import { buildMonthGrid, toDayKey } from "../../utils/calendar";
 import type { CalendarTask, TaskPriority } from "../../types/task";
+import { useCurrentUser } from "../../contexts/CurrentUserContext";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONDAY_FIRST = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SUNDAY_FIRST = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MAX_CHIPS = 3;
 
 const priorityStyles: Record<TaskPriority, string> = {
@@ -73,13 +75,16 @@ function DayModal({ dayKey, tasks, onClose }: { dayKey: string; tasks: CalendarT
 }
 
 export default function CalendarPage() {
+  const { user } = useCurrentUser();
+  const weekStart = user?.preferences.week_start ?? "monday";
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
   const [openDay, setOpenDay] = useState<string | null>(null);
 
-  const days = useMemo(() => buildMonthGrid(cursor.year, cursor.month), [cursor]);
+  const days = useMemo(() => buildMonthGrid(cursor.year, cursor.month, weekStart), [cursor, weekStart]);
+  const weekdays = weekStart === "sunday" ? SUNDAY_FIRST : MONDAY_FIRST;
   const from = days[0].key;
   const to = days[days.length - 1].key;
   const { tasks, truncated, loading, error, refetch } = useCalendarTasks(from, to);
@@ -165,7 +170,7 @@ export default function CalendarPage() {
 
       <div className="overflow-hidden bg-white border border-gray-200 rounded-xl">
         <div className="grid grid-cols-7 border-b border-gray-200 bg-gray-50">
-          {WEEKDAYS.map((d) => (
+          {weekdays.map((d) => (
             <div key={d} className="px-2 py-2 text-xs font-medium text-center text-gray-500">
               {d}
             </div>

@@ -13,6 +13,10 @@ import ProjectPage from "./pages/project-management/ProjectPage";
 import MyTasksPage from "./pages/my-tasks/MyTasksPage";
 import CalendarPage from "./pages/calendar/CalendarPage";
 import HelpCenter from "./pages/help/HelpCenter";
+import SettingsLayout from "./pages/settings/SettingsLayout";
+import ProfileSection from "./pages/settings/ProfileSection";
+import SecuritySection from "./pages/settings/SecuritySection";
+import PreferencesSection from "./pages/settings/PreferencesSection";
 
 // Protected Route Wrapper
 // Protected Route Wrapper — now returns Outlet, not children
@@ -68,12 +72,17 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile" element={<Navigate to="/settings/profile" replace />} />
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/projects/:projectId/*" element={<ProjectPage />} />
           {/* <Route path="/tasks" element={<TaskPage />} /> */}
           <Route path="/messages" element={<div className="p-8">Messages page coming soon</div>} />
-          <Route path="/settings" element={<div className="p-8">Settings page coming soon</div>} />
+          <Route path="/settings" element={<SettingsLayout />}>
+            <Route index element={<Navigate to="profile" replace />} />
+            <Route path="profile" element={<ProfileSection />} />
+            <Route path="security" element={<SecuritySection />} />
+            <Route path="preferences" element={<PreferencesSection />} />
+          </Route>
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/performance" element={<div className="p-8">Performance page coming soon</div>} />
           <Route path="/help" element={<HelpCenter />} />

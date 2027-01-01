@@ -9,10 +9,10 @@ export interface CalendarDay {
   inMonth: boolean;
 }
 
-// Full weeks (Monday first) covering the month: 28 to 42 days.
-export function buildMonthGrid(year: number, month: number): CalendarDay[] {
+// Full weeks covering the month. Most months need five or six rows.
+export function buildMonthGrid(year: number, month: number, weekStart: "monday" | "sunday" = "monday"): CalendarDay[] {
   const first = new Date(year, month, 1);
-  const offset = (first.getDay() + 6) % 7; // Monday = 0
+  const offset = weekStart === "monday" ? (first.getDay() + 6) % 7 : first.getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const rows = Math.ceil((offset + daysInMonth) / 7);
 

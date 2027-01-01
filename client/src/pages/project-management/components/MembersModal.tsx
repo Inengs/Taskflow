@@ -9,7 +9,7 @@ import {
   revokeProjectInvitation,
   updateMemberRole,
 } from "../../../api/projects";
-import { getCurrentUserId } from "../../../utils/currentUser";
+import { useCurrentUser } from "../../../contexts/CurrentUserContext";
 import type { ProjectInvitationItem, ProjectMember, ProjectRole } from "../../../types/project";
 import Avatar from "./Avatar";
 
@@ -33,7 +33,8 @@ interface MembersModalProps {
 }
 
 export default function MembersModal({ projectId, myRole: initialRole, onClose, onLeft }: MembersModalProps) {
-  const [me] = useState(getCurrentUserId);
+  const { user } = useCurrentUser();
+  const me = user?.id ?? null;
   const [myRole, setMyRole] = useState<ProjectRole>(initialRole);
   const isAdmin = rank[myRole] >= rank.admin;
 
